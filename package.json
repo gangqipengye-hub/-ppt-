@@ -1,0 +1,33 @@
+{
+  "name": "ppt-to-quiz-local",
+  "description": "把ppt变为题库 · 本地选页、自备 DeepSeek API Key、导出离线练习",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node server.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "format": "prettier --write src tests scripts server.mjs"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.9.12",
+    "cfb": "^1.2.2",
+    "fflate": "^0.8.4",
+    "lucide-preact": "^0.552.0",
+    "preact": "^10.29.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  }
+}
