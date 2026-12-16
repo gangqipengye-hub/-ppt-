@@ -1,4 +1,6 @@
 import { chromium } from 'playwright'
+import { randomUUID } from 'node:crypto'
+import { testHints } from './hints.mjs'
 import { createApp } from '../server.mjs'
 import assert from 'node:assert/strict'
 import { readFile, mkdtemp, rm } from 'node:fs/promises'
@@ -6,18 +8,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 const temp = await mkdtemp(join(tmpdir(), 'p2q-check-'))
-const fakeKey = 'test-placeholder-local-only'
+const fakeKey = randomUUID()
 let draftCalls = 0,
   reviewCalls = 0
 const faults = [],
   calls = []
 const server = createApp(async (url, opt) => {
   calls.push(url)
-  assert.equal(opt.headers.Authorization, 'Bearer ' + fakeKey)
+  assert.ok(opt.headers.Authorization === 'Bearer ' + fakeKey)
   if (url.endsWith('/models')) return Response.json({ data: [{ id: 'deepseek-flash' }] })
   const data = JSON.parse(opt.body),
     spec = JSON.parse(data.messages[1].content)
-  assert.doesNotMatch(opt.body, /excluded-content|test-placeholder-local-only|local-title/)
+  assert.ok(!opt.body.includes(fakeKey))
+  assert.doesNotMatch(opt.body, /excluded-content|local-title/)
   const pageId = spec.pages[0].id,
     quote = spec.pages[0].text.slice(0, 8)
   assert.ok(spec.pages.every((p) => p.id === 1 || p.id === 3))
@@ -132,10 +135,8 @@ try {
   ])
   await download.saveAs(html)
   const source = await readFile(html, 'utf8')
-  assert.doesNotMatch(
-    source,
-    /test-placeholder-local-only|excluded-content|api\.deepseek\.com|<img src=x/,
-  )
+  assert.ok(!source.includes(fakeKey))
+  assert.doesNotMatch(source, /excluded-content|api\.deepseek\.com|<img src=x/)
   assert.match(source, /更新后的第一道题/)
   assert.equal(await page.evaluate((k) => JSON.stringify(localStorage).includes(k), fakeKey), false)
   const stored = await page.evaluate(
@@ -148,7 +149,8 @@ try {
         }
       }),
   )
-  assert.doesNotMatch(stored, /test-placeholder-local-only|excluded-content/)
+  assert.ok(!stored.includes(fakeKey))
+  assert.doesNotMatch(stored, /excluded-content/)
   await page.reload()
   await see('DeepSeek 设置')
   await see('local-title')
@@ -215,6 +217,7 @@ try {
     console.log('PASS · real course 355 slides, 353 selected, legacy PPT 51 slides and 153-question HTML')
   }
   assert.deepEqual(faults, [])
+  await testHints(browser, temp)
   console.log('No page errors or external network requests')
 } finally {
   await browser.close()

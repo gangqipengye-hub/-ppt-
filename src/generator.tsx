@@ -9,42 +9,61 @@ import {
   ArrowLeft,
   Minus,
   Plus,
-  Eye,
   ExternalLink,
   LoaderCircle,
   LockKeyhole,
 } from 'lucide-preact'
 import { Modal, message } from './common'
+import { storeCredential, validToken, type Credential } from './key-session'
 import { callAPI, MODELS, defaults, plan, type Config } from './deepseek'
 import { begin, step, remaining, type Job } from './agent'
 import { names, kinds, type Bank } from './bank'
 import type { Page } from './slides'
 export const local =
   location.hostname === '127.0.0.1' && location.protocol === 'http:' && location.pathname === '/'
-type KeyProps = { token: string; setToken: (v: string) => void; close: () => void }
-export function KeyDialog({ token, setToken, close }: KeyProps) {
-  const [value, change] = useState(token),
-    [show, view] = useState(false),
+type KeyProps = { credential: Credential; setCredential: (v: Credential) => void; close: () => void }
+export function KeyDialog({ credential, setCredential, close }: KeyProps) {
+  const { token, remembered } = credential
+  // A stored key is usable, but is never copied into the input or displayed.
+  const [value, change] = useState(''),
+    [remember, choose] = useState(remembered),
     [status, note] = useState(''),
     [checking, wait] = useState(false)
   const kill = useRef<AbortController>()
+  const candidate = value.trim() || token
   useEffect(() => () => kill.current?.abort(), [])
+  function applyCredential(next: string, persist: boolean) {
+    try {
+      setCredential(storeCredential(next, persist, credential))
+      close()
+    } catch (e) {
+      note(message(e))
+    }
+  }
   async function test() {
+    if (kill.current) return
     wait(true)
     note('')
     kill.current = new AbortController()
     try {
-      await callAPI(value.trim(), undefined, kill.current.signal, local)
+      await callAPI(candidate, undefined, kill.current.signal, local)
       note('已连接，成功获取模型列表。')
     } catch (e) {
       note(message(e))
     } finally {
       wait(false)
+      kill.current = undefined
     }
   }
   return (
     <Modal title="连接 DeepSeek" close={close}>
-      <p>使用自己的 DeepSeek 开放平台账户，出题费用由该账户承担。密钥只在本页内存中使用，刷新后清除。</p>
+      <div class="row spread wrap">
+        <b>当前状态</b>
+        <span class={token ? 'good' : 'muted'}>
+          {remembered ? '本机已配置 · 仅本标签页' : token ? '本次 · 刷新后清除' : '未配置'}
+        </span>
+      </div>
+      <p>命题、审题和大肥鱼提示共用这份密钥。费用由你的 DeepSeek 账户承担。</p>
       <div class="field">
         <div class="row spread">
           <label for="api-key">API Key</label>
@@ -52,32 +71,46 @@ export function KeyDialog({ token, setToken, close }: KeyProps) {
             获取密钥 <ExternalLink />
           </a>
         </div>
-        <div class="inputIcon">
+        <input
+          autoComplete="off"
+          autoCapitalize="off"
+          type="password"
+          value={value}
+          placeholder={token ? '已配置，留空可继续使用' : '粘贴你的 API Key'}
+          id="api-key"
+          spellcheck={false}
+          disabled={checking}
+          onInput={(e) => {
+            change(e.currentTarget.value)
+            note('')
+          }}
+        />
+        <small class="line">
+          <LockKeyhole />
+          {local
+            ? '通过本机服务向 api.deepseek.com 发送请求。'
+            : '直接连接 api.deepseek.com。若跨域受限，请用源码包里的启动脚本。'}
+        </small>
+      </div>
+      <div class="audit">
+        <label class="row">
           <input
-            autoComplete="off"
-            autoCapitalize="off"
-            type={show ? 'text' : 'password'}
-            value={value}
-            placeholder="粘贴你的 API Key"
-            id="api-key"
-            spellcheck={false}
+            type="checkbox"
+            checked={remember}
             disabled={checking}
-            onInput={(e) => {
-              change(e.currentTarget.value)
+            aria-describedby="memory-info"
+            onChange={(e) => {
+              choose(e.currentTarget.checked)
               note('')
             }}
           />
-          <button aria-label={show ? '隐藏密钥' : '显示密钥'} class="icon" onClick={() => view(!show)}>
-            <Eye />
-          </button>
-        </div>
+          在本机记住
+        </label>
+        <small id="memory-info">
+          默认仅本次使用，刷新即清除。勾选后，密钥以明文存入当前标签页的会话存储，刷新后仍可用。会话存储不提供加密保护。关闭标签页通常会清除，恢复浏览器会话或复制标签页时可能保留。共用设备请勿勾选，离开前请清除已保存
+          Key。
+        </small>
       </div>
-      <small class="line">
-        <LockKeyhole />
-        {local
-          ? '通过本机服务向 api.deepseek.com 发送请求。'
-          : '直接连接 api.deepseek.com。若跨域受限，请用源码包里的启动脚本。'}
-      </small>
       {status && (
         <div role="status" class={'notice ' + (status.startsWith('已连接') ? 'ok' : 'warn')}>
           {status}
@@ -85,34 +118,22 @@ export function KeyDialog({ token, setToken, close }: KeyProps) {
       )}
       <div class="row spread wrap">
         {token ? (
-          <button
-            disabled={checking}
-            class="bare danger"
-            onClick={() => {
-              setToken('')
-              close()
-            }}
-          >
-            清除密钥
+          <button disabled={checking} class="bare danger" onClick={() => applyCredential('', false)}>
+            {remembered ? '清除已保存 Key' : '清除密钥'}
           </button>
         ) : (
           <span />
         )}
         <div class="row">
-          <button class="btn" disabled={checking || !value.trim()} onClick={test}>
+          <button class="btn" disabled={checking || !validToken(candidate)} onClick={test}>
             {checking ? '连接中…' : '测试连接'}
           </button>
           <button
             class="btn primary"
-            disabled={
-              checking || !value.trim() || /[^\x21-\x7e]/.test(value.trim()) || value.trim().length > 512
-            }
-            onClick={() => {
-              setToken(value.trim())
-              close()
-            }}
+            disabled={checking || !validToken(candidate)}
+            onClick={() => applyCredential(candidate, remember)}
           >
-            本次使用
+            {remember ? '保存并使用' : '本次使用'}
           </button>
         </div>
       </div>

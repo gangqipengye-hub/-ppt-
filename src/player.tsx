@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'preact/hooks'
+import type { ComponentChildren } from 'preact'
 import {
   Star,
   ArrowLeft,
@@ -29,6 +30,7 @@ type Props = {
   update: (p: Progress) => void
   exit?: () => void
   start?: string
+  renderHint?: (q: Question) => ComponentChildren
 }
 const formatTime = (s: number) =>
   String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0')
@@ -37,7 +39,7 @@ function isRight(q: Question, v: string) {
     ? v === q.answer
     : !!v && v.trim().normalize('NFC') === q.answer.trim().normalize('NFC')
 }
-export function Player({ bank, progress, update, exit, start = '全部' }: Props) {
+export function Player({ bank, progress, update, exit, start = '全部', renderHint }: Props) {
   const { questions } = bank
   const subset = (mode: string) =>
     questions.filter((q) =>
@@ -298,7 +300,7 @@ export function Player({ bank, progress, update, exit, start = '全部' }: Props
             </button>
           </div>
         ) : (
-          <div class="playgrid">
+          <div class={renderHint && !exam ? 'playgrid with-hint' : 'playgrid'}>
             <section class="panel playcard">
               <div class="row spread">
                 <div class="row">
@@ -395,6 +397,7 @@ export function Player({ bank, progress, update, exit, start = '全部' }: Props
                 )}
               </div>
             </section>
+            {!exam && renderHint?.(q)}
             <aside class="panel map">
               <div class="row spread">
                 <b>答题卡</b>

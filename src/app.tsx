@@ -26,7 +26,10 @@ import { type Bank, type Progress, importBank } from './bank'
 import { parseSlides, makePages, splitText, type Page } from './slides'
 import { examples, samplePages } from './samples'
 import { storage } from './store'
-import { Generator, KeyDialog } from './generator'
+import { Generator, KeyDialog, local } from './generator'
+import { loadCredential } from './key-session'
+import { WhaleHint } from './whale-hint'
+import type { Point } from './pet-position'
 import { Player } from './player'
 import { Editor, ExportDialog } from './editor'
 import { Paper } from './paper'
@@ -37,8 +40,14 @@ function App() {
     [content, setContent] = useState<Bank[]>([]),
     [progress, update] = useState<Progress>(loadProgress)
   const [keyUI, showKey] = useState(false),
-    [token, setToken] = useState(''),
+    [credential, setCredential] = useState(loadCredential),
     [help, how] = useState(false)
+  const { token } = credential
+  const [petPosition, movePet] = useState<Point | null>(null)
+  const hints = useRef(new Map<string, string>())
+  const keyDialog = keyUI && (
+    <KeyDialog credential={credential} setCredential={setCredential} close={() => showKey(false)} />
+  )
   const [pasting, paste] = useState(false),
     [text, change] = useState(''),
     [pages, remember] = useState<Page[]>([])
@@ -111,7 +120,10 @@ function App() {
       .then(() => {
         setContent((v) => v.filter((t) => t.id !== b.id))
         const p = { ...progress }
-        b.questions.forEach((q) => delete p[q.id])
+        b.questions.forEach((q) => {
+          delete p[q.id]
+          hints.current.delete(q.id)
+        })
         update(p)
         try {
           localStorage.setItem('p2q:record:v1', JSON.stringify(p))
@@ -175,14 +187,29 @@ function App() {
   }
   if (tab === 'play' && active)
     return (
-      <Player
-        key={active.id}
-        bank={active}
-        update={update}
-        progress={progress}
-        exit={() => go(back === '错题本' ? '错题本' : back)}
-        start={start}
-      />
+      <>
+        <Player
+          key={active.id}
+          bank={active}
+          update={update}
+          progress={progress}
+          exit={() => go(back === '错题本' ? '错题本' : back)}
+          start={start}
+          renderHint={(q) => (
+            <WhaleHint
+              key={q.id}
+              question={q}
+              position={petPosition}
+              move={movePet}
+              token={token}
+              local={local}
+              openSettings={() => showKey(true)}
+              cache={hints.current}
+            />
+          )}
+        />
+        {keyDialog}
+      </>
     )
   const begin = (
     <button class="btn primary" onClick={() => input.current?.click()} disabled={!!loading}>
@@ -464,7 +491,7 @@ function App() {
         </main>
       )}
       <footer class="frame row spread wrap">
-        <small>把ppt变为题库　v0.1.0</small>
+        <small>把ppt变为题库　v0.1.0　·　作者 朋也tomoya</small>
         <button class="bare" onClick={() => how(true)}>
           使用说明
         </button>
@@ -508,7 +535,7 @@ function App() {
             <h3>2　接入自己的 DeepSeek</h3>
             <p>
               在「DeepSeek
-              设置」中填写密钥，确认后仅本次使用。题量、范围和引文均可核查。程序自动分批命题，若开启「让
+              设置」中填写密钥，默认仅本次使用。题量、范围和引文均可核查。程序自动分批命题，若开启「让
               DeepSeek
               再审一遍」，会将生成的题目和对应课件原文再发给模型检查。每批多一次请求。生成时需要联网并按实际用量计费。浏览器无法直连时，可用本机启动脚本。
             </p>
@@ -519,7 +546,12 @@ function App() {
             </p>
             <h3>4　保留进度</h3>
             <p>
-              题库留在当前浏览器，刷新后不保留课件全文和密钥。清理浏览器数据、移动文件或更换设备前请导出题库。导出的文件不含个人进度。
+              题库留在当前浏览器。默认刷新后清除密钥，勾选「在本机记住」后仅在当前标签页的会话存储中保留。清理浏览器数据、移动文件或更换设备前请导出题库。导出的文件不含个人进度。
+            </p>
+            <h3>5　不会？问大肥鱼</h3>
+            <p>
+              轻点鲸鱼娘和她玩，拖动她可以换位置。「召回」会让她回到气泡旁。点「不会？问大肥鱼」预览题目，确认后只将本题题干和已有选项发送给
+              DeepSeek。提示可在本页重看。模拟考试和离线分享文件不提供提示。收到分享文件的同学可以将其导入自己的工作台，再用自己的密钥提问。
             </p>
           </div>
           <button class="btn full" onClick={() => how(false)}>
@@ -527,7 +559,7 @@ function App() {
           </button>
         </Modal>
       )}
-      {keyUI && <KeyDialog token={token} setToken={setToken} close={() => showKey(false)} />}
+      {keyDialog}
     </>
   )
 }

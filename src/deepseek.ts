@@ -148,12 +148,13 @@ export async function callAPI(
   body: ReturnType<typeof requestBody> | undefined,
   signal: AbortSignal,
   proxy = false,
+  timeoutMs = body ? 150000 : 20000,
 ) {
   if (!key.trim() || /[^\x21-\x7e]/.test(key) || key.length > 512)
     throw Error('请先填写有效的 DeepSeek API Key。')
   const path = body ? '/chat/completions' : '/models'
   const timeout = new AbortController(),
-    timer = setTimeout(() => timeout.abort(), body ? 150000 : 20000)
+    timer = setTimeout(() => timeout.abort(), timeoutMs)
   const cancel = () => timeout.abort()
   signal.addEventListener('abort', cancel, { once: true })
   try {

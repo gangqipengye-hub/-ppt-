@@ -2,6 +2,7 @@
   "name": "ppt-to-quiz-local",
   "description": "把ppt变为题库 · 本地选页、自备 DeepSeek API Key、导出离线练习",
   "version": "0.1.0",
+  "author": "朋也tomoya",
   "private": true,
   "license": "MIT",
   "type": "module",

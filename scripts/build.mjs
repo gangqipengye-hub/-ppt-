@@ -3,12 +3,15 @@ import { writeFile, mkdir, readFile } from 'node:fs/promises'
 await mkdir('dist', { recursive: true })
 const css = (await build({ entryPoints: ['src/style.css'], minify: true, write: false })).outputFiles[0]
   .text
+const workbenchCSS = (await build({ entryPoints: ['src/whale.css'], minify: true, write: false }))
+  .outputFiles[0].text
 const bundle = async (name, define = {}) =>
   (
     await build({
       entryPoints: ['src/' + name + '.tsx'],
       bundle: true,
       platform: 'browser',
+      loader: { '.webp': 'dataurl' },
       target: 'es2022',
       jsx: 'automatic',
       jsxImportSource: 'preact',
@@ -19,10 +22,11 @@ const bundle = async (name, define = {}) =>
     })
   ).outputFiles[0].text
 const html = (js, offline) =>
-  '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; connect-src ' +
+  '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="author" content="朋也tomoya"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; connect-src ' +
   (offline ? "\'none\'" : "\'self\' https://api.deepseek.com") +
   "; img-src data:; base-uri 'none'; form-action 'none'\"><title>把ppt变为题库</title><style>" +
   css +
+  (offline ? '' : workbenchCSS) +
   '</style></head><body><div id="root"></div><noscript>请使用启用 JavaScript 的浏览器打开本文件。</noscript>' +
   (offline ? '<script id="quiz-data" type="application/json"><!--BANK_DATA--></script>' : '') +
   '<script>' +
