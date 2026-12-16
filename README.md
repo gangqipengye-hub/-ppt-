@@ -4,7 +4,7 @@
 
 把课堂 PPT 做成一份能发给同学的刷题网页。你决定考哪几页，DeepSeek 按原文出题，工具标出引文和对应页码。校对完成后导出一个 HTML 文件，断网也能作答。
 
-[下载完整项目](https://github.com/gangqipengye-hub/-ppt-/archive/refs/heads/main.zip) · [下载单文件版](https://github.com/gangqipengye-hub/-ppt-/raw/refs/heads/main/dist/index.html) · [MIT 许可](LICENSE)
+[下载完整项目](https://github.com/gangqipengye-hub/-ppt-/archive/refs/heads/feat/whale-study-companion.zip) · [下载单文件版](https://github.com/gangqipengye-hub/-ppt-/raw/refs/heads/feat/whale-study-companion/dist/index.html) · [MIT 许可](LICENSE)
 
 **先试试，不用密钥**　下载单文件版并用浏览器打开，点击 Linux 或计算机网络示例题库即可练习。也可以导入 [5 页示例课件](examples/linux.pptx) 试选页。生成新题需要使用者自己的 DeepSeek API Key。
 
